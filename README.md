@@ -1,6 +1,6 @@
 # Captail — independent recording fork
 
-This is [SkyIIneR9's fork](https://github.com/SkyIIneR9/captail) of
+This is [fork](https://github.com/SkyIIneR9/captail) of
 [FaulMit/captail](https://github.com/FaulMit/captail), based on upstream 0.3.0.
 It adds simultaneous continuous recording and instant replay, Windows-compatible
 MP4 saves, single-key hotkeys, and faster recording notifications.
