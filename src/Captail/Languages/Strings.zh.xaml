@@ -501,4 +501,9 @@
   <sys:String x:Key="L.Library.UploadToYouTube">上传到 YouTube</sys:String>
   <sys:String x:Key="L.Library.UploadToYouTubeHint">在浏览器中打开 YouTube Studio。请先导出编辑后的片段，然后在 Studio 中选择该文件。</sys:String>
   <sys:String x:Key="L.Library.YouTubeStudioOpenFailed">无法打开 YouTube Studio。请检查默认浏览器。</sys:String>
+  <sys:String x:Key="L.Hotkey.IndependentRecordingHint">独立于即时回放开始或停止录制。</sys:String>
+  <sys:String x:Key="L.Notify.RecordingStoppedTitle">录制已停止</sys:String>
+  <sys:String x:Key="L.Notify.RecordingFinalizing">正在准备播放文件…</sys:String>
+  <sys:String x:Key="L.Error.StopRecordingForSettings">请先停止录制，再更改捕获设置。</sys:String>
+  <sys:String x:Key="L.Recording.Stop">停止录制</sys:String>
 </ResourceDictionary>

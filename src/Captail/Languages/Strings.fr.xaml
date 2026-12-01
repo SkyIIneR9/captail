@@ -501,4 +501,9 @@
   <sys:String x:Key="L.Library.UploadToYouTube">Mettre en ligne sur YouTube</sys:String>
   <sys:String x:Key="L.Library.UploadToYouTubeHint">Ouvre YouTube Studio dans le navigateur. Exportez d’abord le clip modifié, puis sélectionnez le fichier dans Studio.</sys:String>
   <sys:String x:Key="L.Library.YouTubeStudioOpenFailed">Impossible d’ouvrir YouTube Studio. Vérifiez le navigateur par défaut.</sys:String>
+  <sys:String x:Key="L.Hotkey.IndependentRecordingHint">Démarrer ou arrêter un enregistrement indépendamment du replay instantané.</sys:String>
+  <sys:String x:Key="L.Notify.RecordingStoppedTitle">Enregistrement arrêté</sys:String>
+  <sys:String x:Key="L.Notify.RecordingFinalizing">Préparation du fichier pour la lecture…</sys:String>
+  <sys:String x:Key="L.Error.StopRecordingForSettings">Arrêtez l’enregistrement avant de modifier les paramètres de capture.</sys:String>
+  <sys:String x:Key="L.Recording.Stop">Arrêter l’enregistrement</sys:String>
 </ResourceDictionary>

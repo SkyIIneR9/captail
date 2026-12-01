@@ -1,3 +1,26 @@
+# Captail — independent recording fork
+
+This is [SkyIIneR9's fork](https://github.com/SkyIIneR9/captail) of
+[FaulMit/captail](https://github.com/FaulMit/captail), based on upstream 0.3.0.
+It adds simultaneous continuous recording and instant replay, Windows-compatible
+MP4 saves, single-key hotkeys, and faster recording notifications.
+
+- Keep **Instant Replay** selected. **Alt+PageDown** starts/stops a separate
+  recording while the existing **Save replay** shortcut keeps working.
+- Both shortcuts are configurable, including unmodified PageUp/PageDown.
+- Existing settings are preserved. Recording and replay share capture sources
+  and encoders; stopping one does not stop the other.
+- Replay files use regular faststart MP4. Recordings are automatically remuxed
+  after stopping, with no re-encoding.
+
+See [fork details, build instructions, and validation](CUSTOM_BUILD.md).
+There is no binary release for this fork yet. Download buttons, Microsoft Store
+links, donation links, and historical release notes below belong to **upstream**
+and do not include these changes. Builds from this fork check this fork's GitHub
+releases for updates. The original license and author attribution are retained.
+
+---
+
 <p align="center">
   <img src="docs/banner.svg" alt="Captail — instant replay that stays on" width="920">
 </p>

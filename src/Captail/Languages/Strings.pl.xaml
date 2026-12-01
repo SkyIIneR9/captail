@@ -501,4 +501,9 @@
   <sys:String x:Key="L.Library.UploadToYouTube">Prześlij do YouTube</sys:String>
   <sys:String x:Key="L.Library.UploadToYouTubeHint">Otwiera YouTube Studio w przeglądarce. Najpierw wyeksportuj edytowany klip, a potem wybierz plik w Studio.</sys:String>
   <sys:String x:Key="L.Library.YouTubeStudioOpenFailed">Nie udało się otworzyć YouTube Studio. Sprawdź domyślną przeglądarkę.</sys:String>
+  <sys:String x:Key="L.Hotkey.IndependentRecordingHint">Rozpocznij lub zatrzymaj nagrywanie niezależnie od natychmiastowej powtórki.</sys:String>
+  <sys:String x:Key="L.Notify.RecordingStoppedTitle">Nagrywanie zatrzymane</sys:String>
+  <sys:String x:Key="L.Notify.RecordingFinalizing">Przygotowywanie pliku do odtwarzania…</sys:String>
+  <sys:String x:Key="L.Error.StopRecordingForSettings">Zatrzymaj nagrywanie przed zmianą ustawień przechwytywania.</sys:String>
+  <sys:String x:Key="L.Recording.Stop">Zatrzymaj nagrywanie</sys:String>
 </ResourceDictionary>

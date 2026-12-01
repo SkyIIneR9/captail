@@ -54,6 +54,7 @@ public sealed class HotkeyManager : IDisposable
     private const int ToggleHotkeyId = 2;
     private const int QuickPanelHotkeyId = 3;
     private const int ScreenshotHotkeyId = 4;
+    private const int RecordingHotkeyId = 5;
     private const uint MOD_NOREPEAT = 0x4000;
     private const uint MOD_ALT = 0x0001;
     private const uint MOD_CONTROL = 0x0002;
@@ -70,20 +71,24 @@ public sealed class HotkeyManager : IDisposable
     private (uint Modifiers, uint Vk)? _toggleBinding;
     private (uint Modifiers, uint Vk)? _quickPanelBinding;
     private (uint Modifiers, uint Vk)? _screenshotBinding;
+    private (uint Modifiers, uint Vk)? _recordingBinding;
     private nint _keyboardHook;
     private bool _savePressed;
     private bool _togglePressed;
     private bool _quickPanelPressed;
     private bool _screenshotPressed;
+    private bool _recordingPressed;
     private int _bindingGeneration;
 
     public event Action? SaveRequested;
     public event Action? ToggleRequested;
     public event Action? QuickPanelRequested;
     public event Action? ScreenshotRequested;
+    public event Action? RecordingRequested;
 
     public HotkeyManager(string saveHotkey, string toggleHotkey,
-        string quickPanelHotkey = "Ctrl+Shift+F11", string? screenshotHotkey = null)
+        string quickPanelHotkey = "Ctrl+Shift+F11", string? screenshotHotkey = null,
+        string? recordingHotkey = null)
     {
         _keyboardHookProc = KeyboardHookCallback;
         _source = new HwndSource(new HwndSourceParameters("CaptailHotkeys")
@@ -95,7 +100,7 @@ public sealed class HotkeyManager : IDisposable
         });
         try
         {
-            Rebind(saveHotkey, toggleHotkey, quickPanelHotkey, screenshotHotkey);
+            Rebind(saveHotkey, toggleHotkey, quickPanelHotkey, screenshotHotkey, recordingHotkey);
         }
         catch
         {
@@ -106,13 +111,19 @@ public sealed class HotkeyManager : IDisposable
     }
 
     public void Rebind(string saveHotkey, string toggleHotkey,
-        string quickPanelHotkey = "Ctrl+Shift+F11", string? screenshotHotkey = null)
+        string quickPanelHotkey = "Ctrl+Shift+F11", string? screenshotHotkey = null,
+        string? recordingHotkey = null)
     {
         var newSave = Parse(saveHotkey);
         var newToggle = Parse(toggleHotkey);
         var newQuickPanel = Parse(quickPanelHotkey);
         (uint Modifiers, uint Vk)? newScreenshot = screenshotHotkey is null
             ? null : Parse(screenshotHotkey);
+        (uint Modifiers, uint Vk)? newRecording = recordingHotkey is null
+            ? null : Parse(recordingHotkey);
+        if (newRecording is { } recording &&
+            (recording == newSave || recording == newToggle || recording == newQuickPanel || recording == newScreenshot))
+            throw new InvalidOperationException(Localization.Text("L.Hotkey.MustDiffer"));
         if (newSave == newToggle || newSave == newQuickPanel ||
             newToggle == newQuickPanel || newScreenshot == newSave ||
             newScreenshot == newToggle || newScreenshot == newQuickPanel)
@@ -120,13 +131,15 @@ public sealed class HotkeyManager : IDisposable
                 Localization.Text("L.Hotkey.MustDiffer"));
 
         if (_saveBinding == newSave && _toggleBinding == newToggle &&
-            _quickPanelBinding == newQuickPanel && _screenshotBinding == newScreenshot)
+            _quickPanelBinding == newQuickPanel && _screenshotBinding == newScreenshot &&
+            _recordingBinding == newRecording)
             return;
 
         var oldSave = _saveBinding;
         var oldToggle = _toggleBinding;
         var oldQuickPanel = _quickPanelBinding;
         var oldScreenshot = _screenshotBinding;
+        var oldRecording = _recordingBinding;
         UnregisterCurrent();
 
         try
@@ -152,12 +165,18 @@ public sealed class HotkeyManager : IDisposable
                         Localization.Format("L.Hotkey.Occupied", screenshotHotkey!));
                 _screenshotBinding = screenshot;
             }
+            if (newRecording is { } recordingBinding)
+            {
+                if (!RegisterBinding(RecordingHotkeyId, recordingBinding))
+                    throw new InvalidOperationException(Localization.Format("L.Hotkey.Occupied", recordingHotkey!));
+                _recordingBinding = recordingBinding;
+            }
             EnsureKeyboardHook();
         }
         catch
         {
             UnregisterCurrent();
-            Restore(oldSave, oldToggle, oldQuickPanel, oldScreenshot);
+            Restore(oldSave, oldToggle, oldQuickPanel, oldScreenshot, oldRecording);
             throw;
         }
     }
@@ -188,7 +207,8 @@ public sealed class HotkeyManager : IDisposable
     }
 
     private void Restore((uint Modifiers, uint Vk)? save, (uint Modifiers, uint Vk)? toggle,
-        (uint Modifiers, uint Vk)? quickPanel, (uint Modifiers, uint Vk)? screenshot)
+        (uint Modifiers, uint Vk)? quickPanel, (uint Modifiers, uint Vk)? screenshot,
+        (uint Modifiers, uint Vk)? recording)
     {
         if (save is { } saveBinding &&
             RegisterBinding(SaveHotkeyId, saveBinding))
@@ -208,6 +228,9 @@ public sealed class HotkeyManager : IDisposable
             RegisterBinding(ScreenshotHotkeyId, screenshotBinding))
             _screenshotBinding = screenshotBinding;
 
+        if (recording is { } recordingBinding && RegisterBinding(RecordingHotkeyId, recordingBinding))
+            _recordingBinding = recordingBinding;
+
         try
         {
             EnsureKeyboardHook();
@@ -221,6 +244,8 @@ public sealed class HotkeyManager : IDisposable
     private void UnregisterCurrent()
     {
         _bindingGeneration++;
+        if (_recordingBinding is { } recording && !IsExtendedFunctionKey(recording.Vk))
+            UnregisterHotKey(_source.Handle, RecordingHotkeyId);
         if (_saveBinding is { } save && !IsExtendedFunctionKey(save.Vk))
             UnregisterHotKey(_source.Handle, SaveHotkeyId);
         if (_toggleBinding is { } toggle && !IsExtendedFunctionKey(toggle.Vk))
@@ -238,6 +263,8 @@ public sealed class HotkeyManager : IDisposable
         _toggleBinding = null;
         _quickPanelBinding = null;
         _screenshotBinding = null;
+        _recordingBinding = null;
+        _recordingPressed = false;
         _savePressed = false;
         _togglePressed = false;
         _quickPanelPressed = false;
@@ -247,11 +274,12 @@ public sealed class HotkeyManager : IDisposable
     private bool RegisterBinding(int id, (uint Modifiers, uint Vk) binding) =>
         IsExtendedFunctionKey(binding.Vk) ||
         RegisterHotKey(_source.Handle, id,
-            binding.Modifiers | (id is QuickPanelHotkeyId or ScreenshotHotkeyId ? MOD_NOREPEAT : 0), binding.Vk);
+            binding.Modifiers | MOD_NOREPEAT, binding.Vk);
 
     private void EnsureKeyboardHook()
     {
         bool needed =
+            (_recordingBinding is { } recording && IsExtendedFunctionKey(recording.Vk)) ||
             (_saveBinding is { } save && IsExtendedFunctionKey(save.Vk)) ||
             (_toggleBinding is { } toggle && IsExtendedFunctionKey(toggle.Vk)) ||
             _quickPanelBinding.HasValue ||
@@ -291,6 +319,20 @@ public sealed class HotkeyManager : IDisposable
     private bool ProcessLowLevelKey(uint virtualKey, uint modifiers, bool isDown)
     {
         bool handled = false;
+        if (_recordingBinding is { } recording && IsExtendedFunctionKey(recording.Vk) && virtualKey == recording.Vk)
+        {
+            bool wasPressed = _recordingPressed;
+            _recordingPressed = isDown;
+            if (isDown && !wasPressed && modifiers == recording.Modifiers)
+            {
+                int generation = _bindingGeneration;
+                _source.Dispatcher.BeginInvoke(() =>
+                {
+                    if (generation == _bindingGeneration) RecordingRequested?.Invoke();
+                });
+                handled = true;
+            }
+        }
         if (_screenshotBinding is { } screenshot && virtualKey == screenshot.Vk)
         {
             bool wasPressed = _screenshotPressed;
@@ -470,7 +512,9 @@ public sealed class HotkeyManager : IDisposable
         if (msg != WM_HOTKEY)
             return 0;
 
-        if (wParam == SaveHotkeyId)
+        if (wParam == RecordingHotkeyId)
+            RecordingRequested?.Invoke();
+        else if (wParam == SaveHotkeyId)
             SaveRequested?.Invoke();
         else if (wParam == ToggleHotkeyId)
             ToggleRequested?.Invoke();

@@ -501,4 +501,9 @@
   <sys:String x:Key="L.Library.UploadToYouTube">Auf YouTube hochladen</sys:String>
   <sys:String x:Key="L.Library.UploadToYouTubeHint">Öffnet YouTube Studio im Browser. Exportiere zuerst deinen bearbeiteten Clip und wähle dann die Datei in Studio aus.</sys:String>
   <sys:String x:Key="L.Library.YouTubeStudioOpenFailed">YouTube Studio konnte nicht geöffnet werden. Prüfe deinen Standardbrowser.</sys:String>
+  <sys:String x:Key="L.Hotkey.IndependentRecordingHint">Aufnahme unabhängig vom Sofort-Replay starten oder stoppen.</sys:String>
+  <sys:String x:Key="L.Notify.RecordingStoppedTitle">Aufnahme gestoppt</sys:String>
+  <sys:String x:Key="L.Notify.RecordingFinalizing">Datei wird für die Wiedergabe vorbereitet…</sys:String>
+  <sys:String x:Key="L.Error.StopRecordingForSettings">Aufnahme vor dem Ändern der Aufnahmeeinstellungen stoppen.</sys:String>
+  <sys:String x:Key="L.Recording.Stop">Aufnahme stoppen</sys:String>
 </ResourceDictionary>

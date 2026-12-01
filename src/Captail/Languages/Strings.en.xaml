@@ -502,4 +502,9 @@
   <sys:String x:Key="L.Library.UploadToYouTube">Upload to YouTube</sys:String>
   <sys:String x:Key="L.Library.UploadToYouTubeHint">Opens YouTube Studio in your browser. Export your edited clip first, then select the file in Studio.</sys:String>
   <sys:String x:Key="L.Library.YouTubeStudioOpenFailed">Could not open YouTube Studio. Check your default browser.</sys:String>
+  <sys:String x:Key="L.Hotkey.IndependentRecordingHint">Start or stop recording independently of Instant Replay.</sys:String>
+  <sys:String x:Key="L.Notify.RecordingStoppedTitle">Recording stopped</sys:String>
+  <sys:String x:Key="L.Notify.RecordingFinalizing">Preparing the file for playback…</sys:String>
+  <sys:String x:Key="L.Error.StopRecordingForSettings">Stop recording before changing capture settings.</sys:String>
+  <sys:String x:Key="L.Recording.Stop">Stop recording</sys:String>
 </ResourceDictionary>

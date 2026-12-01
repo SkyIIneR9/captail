@@ -501,4 +501,9 @@
   <sys:String x:Key="L.Library.UploadToYouTube">YouTube にアップロード</sys:String>
   <sys:String x:Key="L.Library.UploadToYouTubeHint">ブラウザーで YouTube Studio を開きます。編集したクリップを先にエクスポートし、Studio でファイルを選択してください。</sys:String>
   <sys:String x:Key="L.Library.YouTubeStudioOpenFailed">YouTube Studio を開けませんでした。既定のブラウザーを確認してください。</sys:String>
+  <sys:String x:Key="L.Hotkey.IndependentRecordingHint">インスタントリプレイとは独立して録画を開始・停止します。</sys:String>
+  <sys:String x:Key="L.Notify.RecordingStoppedTitle">録画を停止しました</sys:String>
+  <sys:String x:Key="L.Notify.RecordingFinalizing">再生用ファイルを準備しています…</sys:String>
+  <sys:String x:Key="L.Error.StopRecordingForSettings">キャプチャ設定を変更する前に録画を停止してください。</sys:String>
+  <sys:String x:Key="L.Recording.Stop">録画を停止</sys:String>
 </ResourceDictionary>

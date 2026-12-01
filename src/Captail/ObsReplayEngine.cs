@@ -130,6 +130,8 @@ public sealed class ObsReplayEngine : IDisposable
     private long _windowsHdrRevision;
     private nint _videoEncoder;
     private nint _output;
+    private nint _parallelRecording;
+    public bool IsParallelRecording => _parallelRecording != 0;
     private nint _outputSignals;
     private nint _processAudioScene;
     private TaskCompletionSource<string>? _pendingSave;
@@ -242,7 +244,7 @@ public sealed class ObsReplayEngine : IDisposable
 
     public string ActiveGameExecutable => _activeGameExecutable;
     public string RecordingGameExecutable =>
-        IsContinuousRecording && IsAutomaticCapture
+        (IsContinuousRecording || IsParallelRecording) && IsAutomaticCapture
             ? _recordingGameExecutable
             : _activeGameExecutable;
 
@@ -379,6 +381,8 @@ public sealed class ObsReplayEngine : IDisposable
     {
         get
         {
+            if (IsParallelRecording && !ObsNative.obs_output_active(_parallelRecording))
+                return false;
             if (_started && IsGameCapture && !IsGameHooked)
                 return true;
             if (!IsActive)
@@ -680,7 +684,7 @@ public sealed class ObsReplayEngine : IDisposable
 
     private void RememberContinuousRecordingGame(string executable)
     {
-        if (!IsContinuousRecording || string.IsNullOrWhiteSpace(executable))
+        if ((!IsContinuousRecording && !IsParallelRecording) || string.IsNullOrWhiteSpace(executable))
             return;
 
         _recordingGameExecutable = executable;
@@ -2329,7 +2333,8 @@ public sealed class ObsReplayEngine : IDisposable
             return;
         }
 
-        ResetObsVideo(_config.FrameRate);
+        if (!IsParallelRecording)
+            ResetObsVideo(_config.FrameRate);
         PrepareDiskReplayWindow();
         if (!ObsNative.obs_output_start(_output))
         {
@@ -2388,6 +2393,8 @@ public sealed class ObsReplayEngine : IDisposable
 
     private void StopGameReplayBufferForIdle()
     {
+        if (IsParallelRecording)
+            return;
         if (_output == 0 || !ObsNative.obs_output_active(_output))
             return;
 
@@ -2527,6 +2534,77 @@ public sealed class ObsReplayEngine : IDisposable
         }
     }
 
+    // Both outputs share sources and encoders. Recording does not own replay history.
+    public void StartParallelRecording()
+    {
+        if (IsContinuousRecording || IsParallelRecording)
+            throw new InvalidOperationException("A recording is already active.");
+        if (!_started)
+            throw new InvalidOperationException("Capture is not started.");
+        if (IsGameCapture && !ObsNative.obs_output_active(_output))
+            ResetObsVideo(_config.FrameRate);
+        Directory.CreateDirectory(_config.OutputDirectory);
+        string extension = _config.AudioCodec == "opus" ? "mkv" : "mp4";
+        RecordingPath = Path.Combine(_config.OutputDirectory,
+            $"Recording_{DateTime.Now:yyyy-MM-dd_HH-mm-ss-fff}.{extension}");
+        _recordingGameExecutable = _activeGameExecutable;
+        nint settings = ObsNative.obs_data_create();
+        try
+        {
+            ObsNative.obs_data_set_string(settings, "path", RecordingPath);
+            if (extension == "mp4")
+                ObsNative.obs_data_set_string(settings, "muxer_settings",
+                    "movflags=frag_keyframe+empty_moov+delay_moov");
+            _parallelRecording = ObsNative.obs_output_create(
+                "ffmpeg_muxer", "Captail Independent Recording", settings, 0);
+        }
+        finally { ObsNative.obs_data_release(settings); }
+        if (_parallelRecording == 0)
+            throw new InvalidOperationException("Could not create recording output.");
+        try
+        {
+            ObsNative.obs_output_set_video_encoder(_parallelRecording, _videoEncoder);
+            for (int i = 0; i < _audioEncoders.Count; i++)
+                ObsNative.obs_output_set_audio_encoder(_parallelRecording, _audioEncoders[i], (nuint)i);
+            if (!ObsNative.obs_output_start(_parallelRecording))
+                throw new InvalidOperationException(PtrToString(
+                    ObsNative.obs_output_get_last_error(_parallelRecording)));
+            Log.Write($"Independent recording started: {RecordingPath}");
+        }
+        catch
+        {
+            ObsNative.obs_output_release(_parallelRecording);
+            _parallelRecording = 0;
+            RecordingPath = "";
+            throw;
+        }
+    }
+
+    public string StopParallelRecording()
+    {
+        if (_parallelRecording == 0) return "";
+        ObsNative.obs_output_stop(_parallelRecording);
+        for (int attempt = 0; attempt < 200 && ObsNative.obs_output_active(_parallelRecording); attempt++)
+            Thread.Sleep(25);
+        if (ObsNative.obs_output_active(_parallelRecording))
+        {
+            ObsNative.obs_output_force_stop(_parallelRecording);
+            for (int attempt = 0; attempt < 80 && ObsNative.obs_output_active(_parallelRecording); attempt++)
+                Thread.Sleep(25);
+        }
+        if (ObsNative.obs_output_active(_parallelRecording))
+            throw new TimeoutException("Recording output did not stop.");
+        string error = PtrToString(ObsNative.obs_output_get_last_error(_parallelRecording));
+        ObsNative.obs_output_release(_parallelRecording);
+        _parallelRecording = 0;
+        string path = RecordingPath;
+        RecordingPath = "";
+        if (!string.IsNullOrWhiteSpace(error))
+            throw new IOException(error);
+        Log.Write($"Independent recording stopped: {path}");
+        return path;
+    }
+
     private void CreateRecordingOutput()
     {
         string captureDirectory = _config.OutputDirectory;
@@ -2612,7 +2690,7 @@ public sealed class ObsReplayEngine : IDisposable
                 ObsNative.obs_data_set_string(
                     settings,
                     "muxer_settings",
-                    "movflags=frag_keyframe+empty_moov+delay_moov");
+                    "movflags=+faststart");
             }
 
             _output = ObsNative.obs_output_create(
@@ -2983,6 +3061,8 @@ public sealed class ObsReplayEngine : IDisposable
     {
         if (_disposing)
             return;
+        if (IsParallelRecording)
+            StopParallelRecording();
         _disposing = true;
 
         lock (_saveGate)

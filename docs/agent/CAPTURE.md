@@ -38,6 +38,18 @@ capabilities, output lifecycle, recovery, and capture notifications.
   Segment names contain `.tmp.` so the library excludes them. Cleanup never
   traverses reparse directories or recursively deletes an output folder.
 - Recording mode writes a continuous file and routes it after clean shutdown.
+- Replay mode also supports an independent recording output sharing its encoders.
+  `ToggleRecordingHotkey` (default Alt+PageDown), dashboard, and tray start/stop
+  that output without resetting the replay graph. Replay enable preference is
+  independent; while it is disabled during a recording, the graph stays warm
+  and a fresh replay window begins when re-enabled. Capture-setting changes
+  that require a graph restart are rejected until the recording is stopped.
+- RAM replay snapshots use regular faststart MP4, so Windows can read duration
+  and seek. Continuous files remain fragmented while writing for crash tolerance,
+  then are stream-copied to regular faststart MP4 after stop; failed finalization
+  retains the original recording. Opus/MKV paths are unchanged.
+- Notification windows are initialized at startup and appear without a fade-in.
+  Start confirmation is posted immediately after OBS accepts the recording.
 - `ReplayPaths` validates and organizes completed files.
 
 ## Primary files

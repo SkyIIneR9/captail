@@ -107,6 +107,23 @@ public sealed class FfmpegAdapter
         }
     }
 
+    public async Task FinalizeRecordingAsync(string path)
+    {
+        if (!Path.GetExtension(path).Equals(".mp4", StringComparison.OrdinalIgnoreCase)) return;
+        string temporary = Path.Combine(Path.GetDirectoryName(path)!,
+            $"{Path.GetFileNameWithoutExtension(path)}.tmp.{Guid.NewGuid():N}.mp4");
+        try
+        {
+            await RunAsync(_ffmpegPath,
+                ["-v", "error", "-i", path, "-map", "0", "-c", "copy",
+                 "-avoid_negative_ts", "make_zero", "-movflags", "+faststart", "-y", temporary],
+                TimeSpan.FromMinutes(30), CancellationToken.None).ConfigureAwait(false);
+            // Replace only after successful muxing; an interrupted remux leaves the recording intact.
+            File.Move(temporary, path, overwrite: true);
+        }
+        finally { TryDeleteWorkingFile(temporary); }
+    }
+
     public async Task<TimeSpan> ReadDurationAsync(
         string path,
         CancellationToken cancellationToken = default)

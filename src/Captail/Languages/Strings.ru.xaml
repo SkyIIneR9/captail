@@ -502,4 +502,9 @@
   <sys:String x:Key="L.Library.UploadToYouTube">Загрузить на YouTube</sys:String>
   <sys:String x:Key="L.Library.UploadToYouTubeHint">Открывает YouTube Studio в браузере. Сначала экспортируйте отредактированный клип, затем выберите файл в Studio.</sys:String>
   <sys:String x:Key="L.Library.YouTubeStudioOpenFailed">Не удалось открыть YouTube Studio. Проверьте браузер по умолчанию.</sys:String>
+  <sys:String x:Key="L.Hotkey.IndependentRecordingHint">Начать или остановить запись независимо от мгновенного повтора.</sys:String>
+  <sys:String x:Key="L.Notify.RecordingStoppedTitle">Запись остановлена</sys:String>
+  <sys:String x:Key="L.Notify.RecordingFinalizing">Подготовка файла к воспроизведению…</sys:String>
+  <sys:String x:Key="L.Error.StopRecordingForSettings">Остановите запись перед изменением параметров захвата.</sys:String>
+  <sys:String x:Key="L.Recording.Stop">Остановить запись</sys:String>
 </ResourceDictionary>

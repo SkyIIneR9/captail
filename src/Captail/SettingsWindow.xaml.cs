@@ -38,6 +38,7 @@ public partial class SettingsWindow : Window
     private string _outputDirectory;
     private string _pendingSaveHotkey;
     private string _pendingToggleHotkey;
+    private string _pendingRecordingHotkey;
     private string _pendingQuickPanelHotkey;
     private string _pendingScreenshotHotkey;
     private Button? _capturingHotkeyButton;
@@ -72,6 +73,18 @@ public partial class SettingsWindow : Window
     private int _dashboardAudioBuildVersion;
 
     public bool Applied { get; private set; }
+    public event Action? IndependentRecordingRequested;
+    public void UpdateIndependentRecordingState(bool recording)
+    {
+        IndependentRecordingButton.Content = Localization.Text(recording
+            ? "L.Recording.Stop" : "L.Tray.ToggleRecording");
+        IndependentRecordingButton.ToolTip = _config.ToggleRecordingHotkey;
+        IndependentRecordingButton.Visibility = _config.CaptureMode == "recording"
+            ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void IndependentRecording_Click(object sender, RoutedEventArgs e) =>
+        IndependentRecordingRequested?.Invoke();
     internal bool IsCapturingHotkey => _capturingHotkeyButton is not null;
 
     internal SettingsWindow(
@@ -104,6 +117,7 @@ public partial class SettingsWindow : Window
         _outputDirectory = config.OutputDirectory;
         _pendingSaveHotkey = config.Hotkey;
         _pendingToggleHotkey = config.ToggleReplayHotkey;
+        _pendingRecordingHotkey = config.ToggleRecordingHotkey;
         _pendingQuickPanelHotkey = config.QuickPanelHotkey;
         _pendingScreenshotHotkey = config.ScreenshotHotkey;
         _runtimeActive = runtimeActive;
@@ -495,6 +509,8 @@ public partial class SettingsWindow : Window
 
             _pendingSaveHotkey = source.Hotkey;
             _pendingToggleHotkey = source.ToggleReplayHotkey;
+            _pendingRecordingHotkey = source.ToggleRecordingHotkey;
+            RecordingHotkeyButton.Content = _pendingRecordingHotkey;
             _pendingQuickPanelHotkey = source.QuickPanelHotkey;
             _pendingScreenshotHotkey = source.ScreenshotHotkey;
             SaveHotkeyButton.Content = _pendingSaveHotkey;
@@ -1133,6 +1149,7 @@ public partial class SettingsWindow : Window
             _config.AccentColor);
         candidate.Hotkey = _pendingSaveHotkey;
         candidate.ToggleReplayHotkey = _pendingToggleHotkey;
+        candidate.ToggleRecordingHotkey = _pendingRecordingHotkey;
         candidate.QuickPanelHotkey = _pendingQuickPanelHotkey;
         candidate.QuickPanelSide = GetSelectedTag(
             QuickPanelSideBox, _config.QuickPanelSide);
@@ -1198,6 +1215,7 @@ public partial class SettingsWindow : Window
             StringComparison.OrdinalIgnoreCase) &&
         left.OrganizeReplaysByGame == right.OrganizeReplaysByGame &&
         string.Equals(left.AccentColor, right.AccentColor, StringComparison.Ordinal) &&
+        string.Equals(left.ToggleRecordingHotkey, right.ToggleRecordingHotkey, StringComparison.Ordinal) &&
         string.Equals(left.Hotkey, right.Hotkey, StringComparison.Ordinal) &&
         string.Equals(
             left.ToggleReplayHotkey,
@@ -2279,13 +2297,6 @@ public partial class SettingsWindow : Window
             return;
 
         ModifierKeys modifiers = Keyboard.Modifiers;
-        if (modifiers == ModifierKeys.None && key is < Key.F1 or > Key.F24)
-        {
-            _capturingHotkeyButton.Content =
-                Localization.Text("L.Hotkey.AddModifier");
-            return;
-        }
-
         string hotkey = FormatHotkey(modifiers, key);
         string tag = _capturingHotkeyButton.Tag?.ToString() ?? "";
         string[] others = tag switch
@@ -2295,6 +2306,10 @@ public partial class SettingsWindow : Window
             "screenshot" => [_pendingSaveHotkey, _pendingToggleHotkey, _pendingQuickPanelHotkey],
             _ => [_pendingSaveHotkey, _pendingToggleHotkey, _pendingScreenshotHotkey],
         };
+        if (tag == "recording")
+            others = [_pendingSaveHotkey, _pendingToggleHotkey, _pendingQuickPanelHotkey, _pendingScreenshotHotkey];
+        else
+            others = [.. others, _pendingRecordingHotkey];
         if (others.Any(other => !HotkeyManager.AreDistinct(hotkey, other)))
         {
             _capturingHotkeyButton.Content =
@@ -2305,6 +2320,7 @@ public partial class SettingsWindow : Window
         switch (tag)
         {
             case "save": _pendingSaveHotkey = hotkey; break;
+            case "recording": _pendingRecordingHotkey = hotkey; break;
             case "toggle": _pendingToggleHotkey = hotkey; break;
             case "screenshot": _pendingScreenshotHotkey = hotkey; break;
             default: _pendingQuickPanelHotkey = hotkey; break;
@@ -2322,6 +2338,7 @@ public partial class SettingsWindow : Window
         _capturingHotkeyButton.Content = _capturingHotkeyButton.Tag?.ToString() switch
         {
             "save" => _pendingSaveHotkey,
+            "recording" => _pendingRecordingHotkey,
             "toggle" => _pendingToggleHotkey,
             "screenshot" => _pendingScreenshotHotkey,
             _ => _pendingQuickPanelHotkey,
@@ -2334,7 +2351,10 @@ public partial class SettingsWindow : Window
         CancelHotkeyCapture();
         if (!ValidateBufferDuration())
             return;
-        if (!HotkeyManager.IsValid(_pendingSaveHotkey) ||
+        if (!HotkeyManager.IsValid(_pendingRecordingHotkey) ||
+            new[] { _pendingSaveHotkey, _pendingToggleHotkey, _pendingQuickPanelHotkey, _pendingScreenshotHotkey }
+                .Any(key => !HotkeyManager.AreDistinct(key, _pendingRecordingHotkey)) ||
+            !HotkeyManager.IsValid(_pendingSaveHotkey) ||
             !HotkeyManager.IsValid(_pendingToggleHotkey) ||
             !HotkeyManager.IsValid(_pendingQuickPanelHotkey) ||
             !HotkeyManager.IsValid(_pendingScreenshotHotkey) ||
@@ -2448,6 +2468,7 @@ public partial class SettingsWindow : Window
                 _config.AccentColor);
             candidate.Hotkey = _pendingSaveHotkey;
             candidate.ToggleReplayHotkey = _pendingToggleHotkey;
+            candidate.ToggleRecordingHotkey = _pendingRecordingHotkey;
             candidate.QuickPanelHotkey = _pendingQuickPanelHotkey;
             candidate.QuickPanelSide = GetSelectedTag(
                 QuickPanelSideBox, _config.QuickPanelSide);

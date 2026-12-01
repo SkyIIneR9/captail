@@ -501,4 +501,9 @@
   <sys:String x:Key="L.Library.UploadToYouTube">Subir a YouTube</sys:String>
   <sys:String x:Key="L.Library.UploadToYouTubeHint">Abre YouTube Studio en el navegador. Exporta primero el clip editado y luego selecciona el archivo en Studio.</sys:String>
   <sys:String x:Key="L.Library.YouTubeStudioOpenFailed">No se pudo abrir YouTube Studio. Comprueba el navegador predeterminado.</sys:String>
+  <sys:String x:Key="L.Hotkey.IndependentRecordingHint">Inicia o detén la grabación independientemente de la repetición instantánea.</sys:String>
+  <sys:String x:Key="L.Notify.RecordingStoppedTitle">Grabación detenida</sys:String>
+  <sys:String x:Key="L.Notify.RecordingFinalizing">Preparando el archivo para reproducirlo…</sys:String>
+  <sys:String x:Key="L.Error.StopRecordingForSettings">Detén la grabación antes de cambiar los ajustes de captura.</sys:String>
+  <sys:String x:Key="L.Recording.Stop">Detener grabación</sys:String>
 </ResourceDictionary>

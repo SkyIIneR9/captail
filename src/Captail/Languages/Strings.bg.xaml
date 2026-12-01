@@ -501,4 +501,9 @@
   <sys:String x:Key="L.Library.UploadToYouTube">Качване в YouTube</sys:String>
   <sys:String x:Key="L.Library.UploadToYouTubeHint">Отваря YouTube Studio в браузъра. Първо експортирайте редактирания клип, след това изберете файла в Studio.</sys:String>
   <sys:String x:Key="L.Library.YouTubeStudioOpenFailed">YouTube Studio не може да се отвори. Проверете браузъра по подразбиране.</sys:String>
+  <sys:String x:Key="L.Hotkey.IndependentRecordingHint">Стартиране или спиране на запис независимо от незабавното повторение.</sys:String>
+  <sys:String x:Key="L.Notify.RecordingStoppedTitle">Записът е спрян</sys:String>
+  <sys:String x:Key="L.Notify.RecordingFinalizing">Подготовка на файла за възпроизвеждане…</sys:String>
+  <sys:String x:Key="L.Error.StopRecordingForSettings">Спрете записа, преди да променяте настройките за заснемане.</sys:String>
+  <sys:String x:Key="L.Recording.Stop">Спиране на записа</sys:String>
 </ResourceDictionary>

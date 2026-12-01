@@ -99,23 +99,17 @@ public partial class OverlayNotificationWindow : Window
         _hideTimer.Interval = TimeSpan.FromMilliseconds(durationMilliseconds);
         _hideTimer.Start();
 
-        Opacity = 0;
+        // Do not fade the start confirmation in: it is timing feedback.
+        BeginAnimation(OpacityProperty, null);
+        Opacity = 1;
         if (!IsVisible)
             Show();
         _targetMonitor = ResolveTargetMonitor();
         EnsureNativeTopmost(moveToTarget: true);
         _topmostTimer.Start();
 
-        _translate.X = 26;
-        BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(170))
-        {
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-        });
-        _translate.BeginAnimation(TranslateTransform.XProperty,
-            new DoubleAnimation(26, 0, TimeSpan.FromMilliseconds(230))
-            {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-            });
+        _translate.BeginAnimation(TranslateTransform.XProperty, null);
+        _translate.X = 0;
         LifeScale.BeginAnimation(ScaleTransform.ScaleXProperty,
             new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(durationMilliseconds)));
     }

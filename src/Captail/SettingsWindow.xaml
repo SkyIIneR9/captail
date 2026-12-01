@@ -198,6 +198,11 @@
                     </UniformGrid>
                 </Border>
 
+                <Button x:Name="IndependentRecordingButton" Margin="0,10,0,0"
+                        Style="{StaticResource SubtleButton}"
+                        Content="{DynamicResource L.Tray.ToggleRecording}"
+                        Click="IndependentRecording_Click"/>
+
                 <Grid x:Name="DashboardAudioSourceHost" Margin="0,14,0,0"
                       Height="42" ClipToBounds="True">
                     <Grid x:Name="SimpleAudioSourcePanel">
@@ -1512,6 +1517,21 @@
                                     <Button x:Name="SaveHotkeyButton" Grid.Column="1"
                                             Style="{StaticResource SubtleButton}" MinWidth="128"
                                             Tag="save" Click="HotkeyCapture_Click"/>
+                                </Grid>
+                                <Border Style="{StaticResource RowDivider}"/>
+                                <Grid Margin="13,11">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,10,0">
+                                        <TextBlock Text="{DynamicResource L.Hotkey.ToggleRecording}" Style="{StaticResource RowLabelText}"/>
+                                        <TextBlock Text="{DynamicResource L.Hotkey.IndependentRecordingHint}" Style="{StaticResource SecondaryText}"
+                                                   TextWrapping="Wrap" MaxWidth="260"/>
+                                    </StackPanel>
+                                    <Button x:Name="RecordingHotkeyButton" Grid.Column="1"
+                                            Style="{StaticResource SubtleButton}" MinWidth="128"
+                                            Tag="recording" Click="HotkeyCapture_Click"/>
                                 </Grid>
                                 <StackPanel x:Name="ReplayToggleHotkeySettings">
                                     <Border Style="{StaticResource RowDivider}"/>

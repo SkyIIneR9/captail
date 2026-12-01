@@ -1,0 +1,7 @@
+<Project>
+  <!-- Opt-in managed-only build against the matching installed Captail native binaries. -->
+  <Target Name="AcquireObsPluginSdk" />
+  <Target Name="BuildObsBridge" />
+  <Target Name="BuildObsWinrt" />
+  <Target Name="BuildProcessAudioPlugin" />
+</Project>

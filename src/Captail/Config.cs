@@ -27,6 +27,7 @@ public sealed class Config
     public string SelectedRecordingPresetId { get; set; } = "";
     public string Hotkey { get; set; } = "Ctrl+Shift+F10";
     public string ToggleReplayHotkey { get; set; } = "Ctrl+Shift+F9";
+    public string ToggleRecordingHotkey { get; set; } = "Alt+PageDown";
     public string QuickPanelHotkey { get; set; } = "Ctrl+Shift+F11";
     public bool InstantScreenshotsEnabled { get; set; }
     public string ScreenshotHotkey { get; set; } = "Ctrl+Shift+F12";
@@ -186,6 +187,7 @@ public sealed class Config
         SelectedRecordingPresetId = source.SelectedRecordingPresetId;
         Hotkey = source.Hotkey;
         ToggleReplayHotkey = source.ToggleReplayHotkey;
+        ToggleRecordingHotkey = source.ToggleRecordingHotkey;
         QuickPanelHotkey = source.QuickPanelHotkey;
         InstantScreenshotsEnabled = source.InstantScreenshotsEnabled;
         ScreenshotHotkey = source.ScreenshotHotkey;
@@ -305,6 +307,12 @@ public sealed class Config
                 HotkeyManager.AreDistinct(ToggleReplayHotkey, candidate) &&
                 HotkeyManager.AreDistinct(QuickPanelHotkey, candidate));
         }
+        string[] otherHotkeys = [Hotkey, ToggleReplayHotkey, QuickPanelHotkey, ScreenshotHotkey];
+        ToggleRecordingHotkey = NormalizeHotkey(ToggleRecordingHotkey, "Alt+PageDown");
+        if (!HotkeyManager.IsValid(ToggleRecordingHotkey) ||
+            otherHotkeys.Any(key => !HotkeyManager.AreDistinct(key, ToggleRecordingHotkey)))
+            ToggleRecordingHotkey = new[] { "Alt+PageDown", "Ctrl+Shift+F8", "Ctrl+Alt+F8", "Ctrl+Alt+F7", "Ctrl+Alt+F6" }
+                .First(candidate => otherHotkeys.All(key => HotkeyManager.AreDistinct(key, candidate)));
         Codec = AllowedText(Codec, ["h264", "hevc", "av1"], "h264");
         MonitorIndex = Math.Clamp(MonitorIndex, 0, 63);
         RecordingResolution = AllowedText(

@@ -85,7 +85,7 @@ public partial class App : Application
     private string? _qaGpuRecoveryToken;
 #endif
 
-    private bool IsReplayRunning => _replayRunning;
+    private bool IsReplayRunning => _replayRunning && _config?.ReplayEnabled == true;
     internal AdvancedProcessAudioAvailability ProcessAudioAvailability =>
         _processAudioAvailability;
 
@@ -306,6 +306,8 @@ public partial class App : Application
             Log.Event(DiagnosticLevel.Info, "Settings", "configuration.loaded", AppDiagnostics.Configuration(_config));
             Localization.SetLanguage(_config.Language);
             ApplyAccent(_config.AccentColor);
+            _overlayNotification = new OverlayNotificationWindow();
+            new WindowInteropHelper(_overlayNotification).EnsureHandle();
             Localization.Changed += OnLanguageChanged;
 #if !DEBUG
             if (!_uiOnly && Autostart.HasEntry())
@@ -420,6 +422,11 @@ public partial class App : Application
             if (replayNavigationTest)
             {
                 await RunReplayNavigationTestAsync(replayNavigationTestPath!);
+                return;
+            }
+            if (e.Args.Contains("--qa-independent-recording", StringComparer.OrdinalIgnoreCase))
+            {
+                await RunIndependentRecordingTestAsync();
                 return;
             }
             if (responsivePlayerTest)
@@ -1854,7 +1861,8 @@ public partial class App : Application
                 _config.Hotkey,
                 _config.ToggleReplayHotkey,
                 _config.QuickPanelHotkey,
-                _config.InstantScreenshotsEnabled ? _config.ScreenshotHotkey : null);
+                _config.InstantScreenshotsEnabled ? _config.ScreenshotHotkey : null,
+                _config.ToggleRecordingHotkey);
             SubscribeHotkeys();
         }
         catch (Exception exception)
@@ -1873,6 +1881,7 @@ public partial class App : Application
     {
         _hotkeys!.SaveRequested += () => SaveReplay("hotkey");
         _hotkeys.ToggleRequested += ToggleReplayFromHotkey;
+        _hotkeys.RecordingRequested += () => _ = ToggleIndependentRecordingAsync();
         _hotkeys.QuickPanelRequested += ToggleQuickPanel;
         _hotkeys.ScreenshotRequested += RequestInstantScreenshot;
     }
@@ -1988,7 +1997,10 @@ public partial class App : Application
         }
     }
 
-    private void ToggleReplayFromHotkey() => _ = ToggleReplayAsync();
+    private void ToggleReplayFromHotkey()
+    {
+        if (_settingsWindow?.IsCapturingHotkey != true) _ = ToggleReplayAsync();
+    }
 
     private async Task ToggleReplayAsync()
     {
@@ -2009,7 +2021,7 @@ public partial class App : Application
 
     private bool TryStartPipeline(bool showError)
     {
-        if (IsReplayRunning)
+        if (_replayRunning)
             return true;
 
         ObsReplayEngine? engine = null;
@@ -2093,7 +2105,7 @@ public partial class App : Application
 
     private async Task<bool> TryStartPipelineCoreAsync(bool showError)
     {
-        if (IsReplayRunning)
+        if (_replayRunning)
             return true;
 
         ObsReplayEngine? engine = null;
@@ -2293,6 +2305,7 @@ public partial class App : Application
             if (!string.IsNullOrWhiteSpace(recordingPath) &&
                 File.Exists(recordingPath))
             {
+                await new FfmpegAdapter().FinalizeRecordingAsync(recordingPath);
                 string routed = ReplayPaths.RouteSavedReplay(
                     _config!,
                     recordingPath,
@@ -2666,13 +2679,13 @@ public partial class App : Application
             await RefreshAutomaticCaptureStateSafeAsync(stopping).ConfigureAwait(false);
             if (health && !stopping.IsCancellationRequested)
                 await MonitorPipelineSafeAsync(stopping).ConfigureAwait(false);
-        }, () => _uiOnly || Volatile.Read(ref _exiting) != 0 || _config?.ReplayEnabled != true
+        }, () => _uiOnly || Volatile.Read(ref _exiting) != 0 || !CaptureDesired
             ? TimeSpan.Zero : _obsTaskScheduler.BusyDuration, OnCaptureMonitorTimeout);
     }
 
     private void OnCaptureMonitorTimeout(string detail)
     {
-        if (_uiOnly || Volatile.Read(ref _exiting) != 0 || _config?.ReplayEnabled != true)
+        if (_uiOnly || Volatile.Read(ref _exiting) != 0 || !CaptureDesired)
             return;
         Log.Event(DiagnosticLevel.Error, "Capture", "capture.monitor.timeout",
             new { detail, state = _obs?.CachedDiagnosticState, saving = Volatile.Read(ref _saving) != 0 });
@@ -2756,7 +2769,7 @@ public partial class App : Application
         try
         {
             RefreshReplayOffGameWarning();
-            if (!IsReplayRunning)
+            if (!_replayRunning)
                 return;
             if (!await _pipelineGate.WaitAsync(0, stopping).ConfigureAwait(false))
                 return;
@@ -2803,7 +2816,7 @@ public partial class App : Application
         Config? config = _config;
         if (config is null ||
             !config.WarnWhenGameStartsWithReplayOff ||
-            config.ReplayEnabled ||
+            config.ReplayEnabled || _obs?.IsParallelRecording == true ||
             IsReplayRunning)
         {
             _pendingReplayOffGame = "";
@@ -2894,7 +2907,7 @@ public partial class App : Application
     private async Task MonitorPipelineAsync(CancellationToken stopping = default)
     {
         if (_uiOnly ||
-            _config?.ReplayEnabled != true ||
+            !CaptureDesired ||
             Interlocked.CompareExchange(ref _recoveryInProgress, 0, 0) != 0 ||
             DateTime.UtcNow < _nextRecoveryUtc)
         {
@@ -2975,7 +2988,7 @@ public partial class App : Application
 
     private async Task RecoverPipelineAsync(string reason)
     {
-        if (Volatile.Read(ref _exiting) != 0 || _config?.ReplayEnabled != true ||
+        if (Volatile.Read(ref _exiting) != 0 || !CaptureDesired ||
             DateTime.UtcNow < _nextRecoveryUtc ||
             Interlocked.Exchange(ref _recoveryInProgress, 1) != 0)
         {
@@ -2988,7 +3001,7 @@ public partial class App : Application
             UpdateReplayIndicator();
             await _pipelineGate.WaitAsync();
             gateHeld = true;
-            if (Volatile.Read(ref _exiting) != 0 || _config?.ReplayEnabled != true)
+            if (Volatile.Read(ref _exiting) != 0 || !CaptureDesired)
                 return;
 
             Log.Write($"Watchdog: {reason}");
@@ -3002,6 +3015,7 @@ public partial class App : Application
                 Localization.Text("L.Notify.RecoveryTitle"),
                 reason,
                 OverlayTone.Warning);
+            bool resumeRecording = _obs?.IsParallelRecording == true;
             Task shutdownTask;
 #if DEBUG
             shutdownTask = _qaRecoveryShutdownOverride ?? StopPipelineCoreAsync();
@@ -3019,6 +3033,8 @@ public partial class App : Application
 
             if (await TryStartPipelineCoreAsync(showError: false))
             {
+                if (resumeRecording)
+                    await RunOnObsThreadAsync(_obs!.StartParallelRecording);
                 _recoveryFailures = 0;
                 _nextRecoveryUtc = DateTime.MinValue;
                 ShowOverlayNotification(
@@ -3087,6 +3103,11 @@ public partial class App : Application
             _config.ToggleReplayHotkey);
         _toggleMenuItem.Click += (_, _) => ToggleReplayFromHotkey();
         menu.Items.Add(_toggleMenuItem);
+
+        _recordingMenuItem = CreateMenuItem(Localization.Text("L.Tray.ToggleRecording"),
+            _config.ToggleRecordingHotkey);
+        _recordingMenuItem.Click += (_, _) => _ = ToggleIndependentRecordingAsync();
+        menu.Items.Add(_recordingMenuItem);
 
         _openFolderMenuItem = CreateMenuItem(
             Localization.Text("L.Tray.OpenFolder"));
@@ -3185,6 +3206,8 @@ public partial class App : Application
             if (_uiOnly)
                 Shutdown();
         };
+        _settingsWindow.IndependentRecordingRequested += () => _ = ToggleIndependentRecordingAsync();
+        _settingsWindow.UpdateIndependentRecordingState(_obs?.IsParallelRecording == true);
         _settingsWindow.Show();
         _settingsWindow.Activate();
         if (_config!.ReplayEnabled != true &&
@@ -3366,6 +3389,23 @@ public partial class App : Application
 
     private async Task<bool> SetReplayEnabledCoreAsync(bool enabled)
     {
+        // A live recording owns the graph independently. Replay can be disabled
+        // without interrupting it; re-enabling starts a fresh retained window.
+        if (_obs?.IsParallelRecording == true)
+        {
+            if (enabled && !_config!.ReplayEnabled)
+                await RunOnObsThreadAsync(() =>
+                {
+                    if (_obs.IsActive) _obs.ResetReplayWindow();
+                });
+            _config!.ReplayEnabled = enabled;
+            _config.Save();
+            UpdateUiState();
+            ShowOverlayNotification(enabled ? "●" : "■",
+                Localization.Text(enabled ? "L.Notify.EnabledTitle" : "L.Notify.DisabledTitle"),
+                Localization.Text("L.Hotkey.IndependentRecordingHint"), OverlayTone.Neutral);
+            return enabled;
+        }
         if (enabled)
         {
             bool started = await TryStartPipelineCoreAsync(showError: true);
@@ -3373,6 +3413,7 @@ public partial class App : Application
             {
                 _config!.ReplayEnabled = true;
                 _config.Save();
+                UpdateUiState();
                 bool recordingMode = string.Equals(
                     _config.CaptureMode,
                     "recording",
@@ -3428,6 +3469,12 @@ public partial class App : Application
         bool wasRunning = IsReplayRunning;
         try
         {
+            if (_obs?.IsParallelRecording == true)
+            {
+                ShowOverlayNotification("!", Localization.Text("L.Error.Attention"),
+                    Localization.Text("L.Error.StopRecordingForSettings"), OverlayTone.Warning);
+                return false;
+            }
             if (previous.CaptureSystemAudio == captureSystemAudio &&
                 previous.CaptureMicrophone == captureMicrophone &&
                 previous.SystemAudioDeviceId == systemAudioDeviceId &&
@@ -3485,6 +3532,12 @@ public partial class App : Application
         bool wasRunning = IsReplayRunning;
         try
         {
+            if (_obs?.IsParallelRecording == true)
+            {
+                ShowOverlayNotification("!", Localization.Text("L.Error.Attention"),
+                    Localization.Text("L.Error.StopRecordingForSettings"), OverlayTone.Warning);
+                return false;
+            }
             if (string.IsNullOrWhiteSpace(executable))
             {
                 if (_config.CaptureMicrophone == enabled)
@@ -3668,9 +3721,11 @@ public partial class App : Application
         bool pipelineTouched = false;
         try
         {
+            if (_obs?.IsParallelRecording == true && pipelineChanged)
+                throw new InvalidOperationException(Localization.Text("L.Error.StopRecordingForSettings"));
             ApplyHotkeys(candidate);
 
-            bool mustStop = wasRunning &&
+            bool mustStop = wasRunning && _obs?.IsParallelRecording != true &&
                 (!candidate.ReplayEnabled || pipelineChanged);
             if (mustStop)
             {
@@ -3678,6 +3733,13 @@ public partial class App : Application
                 await StopPipelineCoreAsync();
             }
 
+            if (_obs?.IsParallelRecording == true && !previous.ReplayEnabled && candidate.ReplayEnabled)
+            {
+                await RunOnObsThreadAsync(() =>
+                {
+                    if (_obs.IsActive) _obs.ResetReplayWindow();
+                });
+            }
             _config.CopyFrom(candidate);
             ApplyAccent(_config.AccentColor);
             _recordingIndicator?.RefreshAccent();
@@ -3760,14 +3822,16 @@ public partial class App : Application
         {
             _hotkeys = new HotkeyManager(
                 config.Hotkey, config.ToggleReplayHotkey, config.QuickPanelHotkey,
-                config.InstantScreenshotsEnabled ? config.ScreenshotHotkey : null);
+                config.InstantScreenshotsEnabled ? config.ScreenshotHotkey : null,
+                config.ToggleRecordingHotkey);
             SubscribeHotkeys();
         }
         else
         {
             _hotkeys.Rebind(
                 config.Hotkey, config.ToggleReplayHotkey, config.QuickPanelHotkey,
-                config.InstantScreenshotsEnabled ? config.ScreenshotHotkey : null);
+                config.InstantScreenshotsEnabled ? config.ScreenshotHotkey : null,
+                config.ToggleRecordingHotkey);
         }
         _boundHotkey = config.Hotkey;
         _boundToggleHotkey = config.ToggleReplayHotkey;
@@ -3826,19 +3890,21 @@ public partial class App : Application
             codec,
             _captureDescription,
             availableReplaySeconds);
+        _settingsWindow?.UpdateIndependentRecordingState(_obs?.IsParallelRecording == true);
         _quickPanel?.Refresh();
         if (_tray is not null)
         {
-            if (_trayActiveState != active)
+            bool trayActive = active || _obs?.IsParallelRecording == true;
+            if (_trayActiveState != trayActive)
             {
                 _tray.Icon = CreateIcon(
-                    active
+                    trayActive
                         ? ThemeManager.IconAssetName(_config?.AccentColor)
                         : "CaptailInactive.ico");
-                _trayActiveState = active;
+                _trayActiveState = trayActive;
             }
-            _tray.ToolTipText = active
-                ? recordingMode
+            _tray.ToolTipText = trayActive
+                ? recordingMode || _obs?.IsParallelRecording == true
                     ? Localization.Text("L.Tray.Recording")
                     : Localization.Format(
                         "L.Tray.Active",
@@ -3856,6 +3922,12 @@ public partial class App : Application
         if (_toggleMenuItem is not null)
             _toggleMenuItem.InputGestureText =
                 _config?.ToggleReplayHotkey ?? "";
+        if (_recordingMenuItem is not null)
+        {
+            _recordingMenuItem.InputGestureText = _config?.ToggleRecordingHotkey ?? "";
+            _recordingMenuItem.Header = Localization.Text(_obs?.IsParallelRecording == true
+                ? "L.Recording.Stop" : "L.Tray.ToggleRecording");
+        }
         UpdateReplayIndicator();
     }
 
@@ -3913,6 +3985,7 @@ public partial class App : Application
 
     private void SaveReplay(string source)
     {
+        if (_settingsWindow?.IsCapturingHotkey == true) return;
         Log.Event(DiagnosticLevel.Info, "Replay", "replay.request", new
         {
             source, running = IsReplayRunning, busy = Volatile.Read(ref _saving) != 0,
@@ -4332,6 +4405,7 @@ public partial class App : Application
         try
         {
             await StopPipelineCoreAsync();
+            await Task.WhenAll(_recordingFinalizations.ToArray());
         }
         catch (Exception exception)
         {
